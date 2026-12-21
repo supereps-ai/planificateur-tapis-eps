@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Planificateur de Tapis EPS — Danse</title>
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="claude:search" content="Planificateur de tapis de gymnastique pour la danse en EPS : on place, pivote et aligne bord à bord des tapis verts, rouges et bleus au format 1 × 2 sur un plan quadrillé. On ajoute des flèches et des étiquettes (public, entrée, zone d'attente), on compte le matériel et on télécharge le schéma en PNG ou en PDF. Ressemble à un éditeur de plan de salle ou de schéma d'installation sportive.">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1366,6 +1370,9 @@
     }
 
     initDefaultLayout();
+
+    // Application installable et utilisable hors ligne (hors de Claude)
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.claude) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   </script>
 </body>
 </html>

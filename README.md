@@ -15,6 +15,10 @@ Application web (un seul fichier `index.html`) pour préparer le schéma d'insta
 
 ## Utilisation
 
-Ouvrir `index.html` dans un navigateur (Chrome, Firefox, Edge, Safari). Une connexion internet est nécessaire pour charger le style (Tailwind CSS) et la police Inter.
+En ligne : https://supereps-ai.github.io/planificateur-tapis-eps/
+
+L'application s'installe comme une appli sur tablette, téléphone ou ordinateur (menu du navigateur, « Ajouter à l'écran d'accueil » ou « Installer »). Après une première ouverture, elle fonctionne aussi sans réseau.
+
+On peut aussi ouvrir `index.html` directement dans un navigateur (une connexion internet est alors nécessaire pour le style et la police).
 
 Aucune installation, aucune donnée envoyée : tout se passe dans le navigateur.

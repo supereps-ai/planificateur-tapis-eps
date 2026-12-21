@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planificateur de Tapis EPS — Danse</title>
+  <meta name="claude:search" content="Planificateur de tapis de gymnastique pour la danse en EPS : on place, pivote et aligne bord à bord des tapis verts, rouges et bleus au format 1 × 2 sur un plan quadrillé. On ajoute des flèches et des étiquettes (public, entrée, zone d'attente), on compte le matériel et on télécharge le schéma en PNG ou en PDF. Ressemble à un éditeur de plan de salle ou de schéma d'installation sportive.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior: none;
+    }
+
+    /* Empêcher la sélection de texte pendant le glisser-déposer */
+    .no-select {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Curseurs de déplacement */
+    .draggable-item {
+      touch-action: none;
+      cursor: grab;
+    }
+    .draggable-item:active {
+      cursor: grabbing;
+    }
+
+    /* Animation douce pour le mode capture */
+    .capture-transition {
+      transition: all 0.25s ease;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- En-tête principal (masqué en mode capture) -->
+  <header id="app-header" class="bg-white border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="7" height="16" rx="1.5" />
+          <rect x="14" y="4" width="7" height="16" rx="1.5" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Plan Tapis EPS</h1>
+        <p class="text-xs text-slate-500 hidden sm:block">Schéma d'installation pour la danse (ratio 1:2)</p>
+      </div>
+    </div>
+
+    <!-- Actions principales -->
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Annuler / Rétablir -->
+      <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200">
+        <button id="btn-undo" title="Annuler (Ctrl+Z)" class="p-2 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 disabled:opacity-35 disabled:hover:bg-transparent transition" disabled>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 14L4 9l5-5" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 20v-7a4 4 0 00-4-4H4" />
+          </svg>
+        </button>
+        <button id="btn-redo" title="Rétablir (Ctrl+Y)" class="p-2 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 disabled:opacity-35 disabled:hover:bg-transparent transition" disabled>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 14l5-5-5-5" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 20v-7a4 4 0 014-4h12" />
+          </svg>
+        </button>
+      </div>
+
+      <button id="btn-clear" class="px-3 py-2 rounded-xl text-sm font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3m-9 0h10" />
+        </svg>
+        <span class="hidden md:inline">Tout effacer</span>
+      </button>
+
+      <button id="btn-capture-mode" class="px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 shadow-sm transition flex items-center gap-1.5">
+        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 8V6a2 2 0 012-2h2M17 4h2a2 2 0 012 2v2M21 16v2a2 2 0 01-2 2h-2M7 20H5a2 2 0 01-2-2v-2" />
+        </svg>
+        <span>Mode Capture</span>
+      </button>
+
+      <button id="btn-export-png" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+        </svg>
+        <span>Télécharger PNG</span>
+      </button>
+
+      <button id="btn-export-pdf" class="px-4 py-2 rounded-xl text-sm font-semibold text-indigo-700 bg-white hover:bg-indigo-50 border border-indigo-300 shadow-sm transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5zM14 3v5h5M12 11v6m-3-3l3 3 3-3" />
+        </svg>
+        <span>Télécharger PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Corps principal -->
+  <div id="main-layout" class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- Barre latérale d'outils (masquée en mode capture) -->
+    <aside id="app-sidebar" class="w-full lg:w-72 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 flex flex-col gap-5 overflow-y-auto z-10 shrink-0">
+
+      <!-- Section 1 : Ajouter des tapis -->
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Ajouter un tapis (1:2)</h2>
+        <div class="grid grid-cols-3 lg:grid-cols-1 gap-2">
+          <button onclick="addMat('green')" class="group flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/60 transition text-left">
+            <span class="w-6 h-10 rounded-md bg-emerald-500 border-2 border-emerald-700 shadow-sm shrink-0 relative overflow-hidden">
+              <span class="absolute inset-0.5 border border-emerald-300/60 rounded-sm"></span>
+            </span>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-slate-800 group-hover:text-emerald-800 truncate">Tapis Vert</div>
+              <div class="text-[11px] text-slate-500 hidden lg:block">Cliquer pour ajouter</div>
+            </div>
+          </button>
+
+          <button onclick="addMat('red')" class="group flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-rose-400 hover:bg-rose-50/60 transition text-left">
+            <span class="w-6 h-10 rounded-md bg-red-500 border-2 border-red-700 shadow-sm shrink-0 relative overflow-hidden">
+              <span class="absolute inset-0.5 border border-red-300/60 rounded-sm"></span>
+            </span>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-slate-800 group-hover:text-red-800 truncate">Tapis Rouge</div>
+              <div class="text-[11px] text-slate-500 hidden lg:block">Cliquer pour ajouter</div>
+            </div>
+          </button>
+
+          <button onclick="addMat('blue')" class="group flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/60 transition text-left">
+            <span class="w-6 h-10 rounded-md bg-blue-500 border-2 border-blue-700 shadow-sm shrink-0 relative overflow-hidden">
+              <span class="absolute inset-0.5 border border-blue-300/60 rounded-sm"></span>
+            </span>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-slate-800 group-hover:text-blue-800 truncate">Tapis Bleu</div>
+              <div class="text-[11px] text-slate-500 hidden lg:block">Cliquer pour ajouter</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Section 2 : Repères et annotations -->
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Repères pour les élèves</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="addLabel('Zone d\'attente')" class="flex items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 7V5h16v2M12 5v14m-3 0h6" />
+            </svg>
+            Étiquette
+          </button>
+          <button onclick="addArrow()" class="flex items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6" />
+            </svg>
+            Flèche
+          </button>
+        </div>
+
+        <!-- Étiquettes rapides -->
+        <div class="mt-2.5 flex flex-wrap gap-1.5">
+          <button onclick="addLabel('Public')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-medium transition">+ Public</button>
+          <button onclick="addLabel('Entrée')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-medium transition">+ Entrée</button>
+          <button onclick="addLabel('Mur / Miroir')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-medium transition">+ Mur / Miroir</button>
+          <button onclick="addLabel('Sens de passage')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-medium transition">+ Sens</button>
+        </div>
+      </div>
+
+      <!-- Section 3 : Taille des tapis -->
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Taille des tapis</h2>
+        <div class="grid grid-cols-3 bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button onclick="setScale('small')" id="scale-small" class="py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900">Petit</button>
+          <button onclick="setScale('medium')" id="scale-medium" class="py-1.5 text-xs font-semibold rounded-lg transition bg-white text-indigo-700 shadow-sm">Moyen</button>
+          <button onclick="setScale('large')" id="scale-large" class="py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900">Grand</button>
+        </div>
+      </div>
+
+      <!-- Section 4 : Options du plan -->
+      <div class="space-y-2.5 pt-1 border-t border-slate-100">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Options d'affichage</h2>
+
+        <label class="flex items-center justify-between cursor-pointer select-none">
+          <span class="text-sm text-slate-700 font-medium">Afficher la grille</span>
+          <input type="checkbox" id="toggle-grid" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300" />
+        </label>
+
+        <label class="flex items-center justify-between cursor-pointer select-none">
+          <span class="text-sm text-slate-700 font-medium">Aimantation (bord à bord)</span>
+          <input type="checkbox" id="toggle-snap" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300" />
+        </label>
+
+        <label class="flex items-center justify-between cursor-pointer select-none">
+          <span class="text-sm text-slate-700 font-medium">Compteur de matériel</span>
+          <input type="checkbox" id="toggle-counter" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300" />
+        </label>
+      </div>
+
+      <!-- Raccourcis clavier -->
+      <div class="mt-auto pt-3 border-t border-slate-100 hidden lg:block">
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          <strong class="text-slate-500">Raccourcis :</strong> <kbd class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 text-slate-600">R</kbd> pivoter 90° · <kbd class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 text-slate-600">D</kbd> dupliquer · <kbd class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 text-slate-600">Suppr</kbd> effacer
+        </p>
+      </div>
+    </aside>
+
+    <!-- Espace de travail principal -->
+    <main id="workspace-container" class="flex-1 flex flex-col items-center justify-center p-3 sm:p-6 overflow-auto relative bg-slate-100">
+
+      <!-- Barre d'outils contextuelle (affichée quand un élément est sélectionné) -->
+      <div id="context-toolbar" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white px-2.5 py-2 rounded-2xl shadow-xl flex items-center gap-1.5 z-40 backdrop-blur-sm border border-slate-700">
+        <button id="ctx-rot-90" title="Pivoter de 90° (R)" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M20 9A8 8 0 006.3 5.3L4 9m16 6l-2.3 3.7A8 8 0 014 15" />
+          </svg>
+          <span>90°</span>
+        </button>
+        <button id="ctx-rot-45" title="Pivoter de 45°" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-700 text-xs font-medium flex items-center gap-1 transition">
+          <span>+45°</span>
+        </button>
+        <button id="ctx-edit-text" title="Modifier le texte" class="hidden px-2.5 py-1.5 rounded-xl hover:bg-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+          </svg>
+          <span>Modifier</span>
+        </button>
+        <div class="w-px h-5 bg-slate-700 mx-0.5"></div>
+        <button id="ctx-duplicate" title="Dupliquer (D)" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="9" y="9" width="11" height="11" rx="2" />
+            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+          </svg>
+          <span class="hidden sm:inline">Dupliquer</span>
+        </button>
+        <button id="ctx-delete" title="Supprimer (Suppr)" class="px-2.5 py-1.5 rounded-xl hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-medium flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3m-9 0h10" />
+          </svg>
+          <span class="hidden sm:inline">Supprimer</span>
+        </button>
+      </div>
+
+      <!-- Bouton discret pour quitter le mode capture -->
+      <button id="btn-exit-capture" class="hidden fixed top-4 right-4 z-50 px-4 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-900 text-white text-xs font-semibold shadow-lg backdrop-blur-sm transition flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+        Quitter le mode capture (Échap)
+      </button>
+
+      <!-- Feuille du schéma (Zone de plan) -->
+      <div id="diagram-card" class="w-full max-w-[1000px] bg-white rounded-2xl shadow-lg border border-slate-200 flex flex-col overflow-hidden capture-transition">
+
+        <!-- Titre personnalisable du schéma -->
+        <div class="px-6 pt-5 pb-3 border-b border-slate-100 flex items-center justify-center">
+          <input
+            id="diagram-title"
+            type="text"
+            value="Installation des tapis — Danse"
+            aria-label="Titre du schéma"
+            class="w-full text-center text-lg sm:text-2xl font-extrabold text-slate-800 bg-transparent border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-indigo-50/30 rounded-xl px-3 py-1 outline-none transition"
+          />
+        </div>
+
+        <!-- Scène interactive (ratio fixe 1000 x 600 pour fidélité parfaite à l'export) -->
+        <div id="stage-wrapper" class="relative w-full aspect-[1000/600] bg-white overflow-hidden no-select">
+          <!-- Grille d'aide SVG -->
+          <svg id="stage-grid" class="absolute inset-0 w-full h-full pointer-events-none" xmlns="http://www.w3.org/2000/svg"></svg>
+
+          <!-- Conteneur des éléments (tapis, flèches, étiquettes) -->
+          <div id="stage-items" class="absolute inset-0 w-full h-full"></div>
+        </div>
+
+        <!-- Pied de schéma : Compteur de matériel -->
+        <div id="diagram-footer" class="px-6 py-3 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-600">
+          <div id="material-counter" class="font-medium flex flex-wrap items-center gap-3">
+            <!-- Rempli dynamiquement -->
+          </div>
+          <div class="text-[11px] text-slate-400 font-medium">
+            Proportion tapis : 1 × 2
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Modale de confirmation (Tout effacer) -->
+  <div id="modal-clear" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900 mb-2">Effacer tout le schéma ?</h3>
+      <p class="text-sm text-slate-600 mb-5">Tous les tapis, flèches et étiquettes seront retirés du plan. Vous pourrez toujours annuler avec Ctrl+Z.</p>
+      <div class="flex justify-end gap-2">
+        <button id="modal-clear-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">Annuler</button>
+        <button id="modal-clear-confirm" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">Tout effacer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale d'édition d'étiquette -->
+  <div id="modal-text" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900 mb-3">Modifier l'étiquette</h3>
+      <input id="modal-text-input" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium mb-4" placeholder="Ex : Zone d'attente" />
+      <div class="flex justify-end gap-2">
+        <button id="modal-text-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">Annuler</button>
+        <button id="modal-text-save" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification toast discrète -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    Image téléchargée !
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * CONFIGURATION ET ÉTAT GLOBAL
+     * ============================================================================
+     */
+    const LOGICAL_W = 1000;
+    const LOGICAL_H = 600;
+
+    // Largeur d'un tapis (en unités logiques) selon la taille choisie (longueur = 2 * largeur)
+    const SCALES = {
+      small: 56,
+      medium: 76,
+      large: 96
+    };
+
+    // Palette réaliste de tapis EPS
+    const MAT_COLORS = {
+      green: {
+        name: 'vert',
+        plural: 'verts',
+        fill: '#22c55e',
+        border: '#15803d',
+        stitch: '#86efac',
+        corner: '#166534',
+        badgeBg: 'bg-emerald-500'
+      },
+      red: {
+        name: 'rouge',
+        plural: 'rouges',
+        fill: '#ef4444',
+        border: '#b91c1c',
+        stitch: '#fca5a5',
+        corner: '#991b1b',
+        badgeBg: 'bg-red-500'
+      },
+      blue: {
+        name: 'bleu',
+        plural: 'bleus',
+        fill: '#3b82f6',
+        border: '#1d4ed8',
+        stitch: '#93c5fd',
+        corner: '#1e40af',
+        badgeBg: 'bg-blue-500'
+      }
+    };
+
+    let state = {
+      scale: 'medium',
+      showGrid: true,
+      snapToGrid: true,
+      showCounter: true,
+      captureMode: false,
+      selectedId: null,
+      items: []
+    };
+
+    // Historique pour Annuler / Rétablir
+    let history = [];
+    let historyIndex = -1;
+    let nextId = 1;
+
+    // État du glisser-déposer
+    let dragState = null;
+
+    // Références DOM
+    const stageWrapper = document.getElementById('stage-wrapper');
+    const stageGrid = document.getElementById('stage-grid');
+    const stageItems = document.getElementById('stage-items');
+    const diagramTitle = document.getElementById('diagram-title');
+    const diagramFooter = document.getElementById('diagram-footer');
+    const materialCounter = document.getElementById('material-counter');
+    const contextToolbar = document.getElementById('context-toolbar');
+    const btnUndo = document.getElementById('btn-undo');
+    const btnRedo = document.getElementById('btn-redo');
+
+    /**
+     * ============================================================================
+     * GESTION DE L'HISTORIQUE (UNDO / REDO)
+     * ============================================================================
+     */
+    function saveHistory() {
+      const snapshot = JSON.stringify({ items: state.items, scale: state.scale });
+      if (historyIndex >= 0 && history[historyIndex] === snapshot) return;
+      history = history.slice(0, historyIndex + 1);
+      history.push(snapshot);
+      if (history.length > 50) history.shift();
+      historyIndex = history.length - 1;
+      updateHistoryButtons();
+    }
+
+    function restoreSnapshot(snap) {
+      const data = JSON.parse(snap);
+      state.items = data.items;
+      state.scale = data.scale;
+      updateScaleButtons();
+      state.selectedId = null;
+      render();
+      updateHistoryButtons();
+    }
+
+    function undo() {
+      if (historyIndex <= 0) return;
+      historyIndex--;
+      restoreSnapshot(history[historyIndex]);
+    }
+
+    function redo() {
+      if (historyIndex >= history.length - 1) return;
+      historyIndex++;
+      restoreSnapshot(history[historyIndex]);
+    }
+
+    function updateHistoryButtons() {
+      btnUndo.disabled = historyIndex <= 0;
+      btnRedo.disabled = historyIndex >= history.length - 1;
+    }
+
+    /**
+     * ============================================================================
+     * OUTILS DE GRILLE ET D'AIMANTATION (SNAP)
+     * ============================================================================
+     */
+    function getMatWidth() {
+      return SCALES[state.scale];
+    }
+
+    // Pas de grille = moitié d'une largeur de tapis pour un collage bord à bord parfait (0° et 90°)
+    function getGridStep() {
+      return getMatWidth() / 2;
+    }
+
+    function snapValue(val) {
+      if (!state.snapToGrid) return val;
+      const step = getGridStep();
+      return Math.round(val / step) * step;
+    }
+
+    // Demi-encombrement d'un élément (tient compte de la rotation)
+    function getHalfExtents(item) {
+      let w, h;
+      if (item.type === 'mat') { w = getMatWidth(); h = w * 2; }
+      else if (item.type === 'arrow') { w = 76; h = 36; }
+      else { w = Math.max(60, (item.text || '').length * 8 + 28); h = 32; }
+      const rad = (item.rotation * Math.PI) / 180;
+      const c = Math.abs(Math.cos(rad)), s = Math.abs(Math.sin(rad));
+      return { x: (c * w + s * h) / 2, y: (s * w + c * h) / 2 };
+    }
+
+    // Aimante puis garde l'élément entièrement dans le plan
+    function clampSnap(val, half, max) {
+      val = snapValue(val);
+      let lo = half, hi = max - half;
+      if (state.snapToGrid) {
+        const step = getGridStep();
+        lo = Math.ceil(lo / step - 1e-6) * step;
+        hi = Math.floor(hi / step + 1e-6) * step;
+      }
+      if (hi < lo) return max / 2;
+      return Math.max(lo, Math.min(hi, val));
+    }
+
+    function keepInside(item) {
+      const he = getHalfExtents(item);
+      item.x = clampSnap(item.x, he.x, LOGICAL_W);
+      item.y = clampSnap(item.y, he.y, LOGICAL_H);
+    }
+
+    function renderGrid() {
+      if (!state.showGrid || state.captureMode) {
+        stageGrid.innerHTML = '';
+        return;
+      }
+      const step = getGridStep();
+      const majorStep = step * 2; // 1 largeur de tapis
+
+      stageGrid.setAttribute('viewBox', `0 0 ${LOGICAL_W} ${LOGICAL_H}`);
+      stageGrid.innerHTML = `
+        <defs>
+          <pattern id="minor-grid" width="${step}" height="${step}" patternUnits="userSpaceOnUse">
+            <path d="M ${step} 0 L 0 0 0 ${step}" fill="none" stroke="#e2e8f0" stroke-width="0.8" />
+          </pattern>
+          <pattern id="major-grid" width="${majorStep}" height="${majorStep}" patternUnits="userSpaceOnUse">
+            <rect width="${majorStep}" height="${majorStep}" fill="url(#minor-grid)" />
+            <path d="M ${majorStep} 0 L 0 0 0 ${majorStep}" fill="none" stroke="#cbd5e1" stroke-width="1.1" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#major-grid)" />
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * CRÉATION ET MANIPULATION DES ÉLÉMENTS
+     * ============================================================================
+     */
+    function addMat(color) {
+      const step = getGridStep();
+      // Léger décalage pour éviter que les nouveaux tapis ne se superposent exactement
+      const offset = (state.items.length % 5) * step;
+      const x = snapValue(Math.min(LOGICAL_W - 120, LOGICAL_W / 2 - step * 2 + offset));
+      const y = snapValue(Math.min(LOGICAL_H - 120, LOGICAL_H / 2 - step + offset));
+
+      const item = {
+        id: nextId++,
+        type: 'mat',
+        color,
+        x,
+        y,
+        rotation: 0
+      };
+      state.items.push(item);
+      state.selectedId = item.id;
+      saveHistory();
+      render();
+    }
+
+    function addLabel(text = 'Zone') {
+      const item = {
+        id: nextId++,
+        type: 'label',
+        text,
+        x: snapValue(LOGICAL_W / 2),
+        y: snapValue(90 + (state.items.length % 4) * 30),
+        rotation: 0
+      };
+      state.items.push(item);
+      state.selectedId = item.id;
+      saveHistory();
+      render();
+    }
+
+    function addArrow() {
+      const item = {
+        id: nextId++,
+        type: 'arrow',
+        x: snapValue(LOGICAL_W / 2),
+        y: snapValue(LOGICAL_H / 2),
+        rotation: 0
+      };
+      state.items.push(item);
+      state.selectedId = item.id;
+      saveHistory();
+      render();
+    }
+
+    function getSelectedItem() {
+      return state.items.find(i => i.id === state.selectedId) || null;
+    }
+
+    function rotateSelected(deg) {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.rotation = (item.rotation + deg) % 360;
+      keepInside(item);
+      saveHistory();
+      render();
+    }
+
+    function duplicateSelected() {
+      const item = getSelectedItem();
+      if (!item) return;
+      const step = getGridStep();
+      const copy = {
+        ...item,
+        id: nextId++,
+        x: item.x + step * 2,
+        y: item.y + step
+      };
+      keepInside(copy);
+      state.items.push(copy);
+      state.selectedId = copy.id;
+      saveHistory();
+      render();
+    }
+
+    function deleteSelected() {
+      if (state.selectedId === null) return;
+      state.items = state.items.filter(i => i.id !== state.selectedId);
+      state.selectedId = null;
+      saveHistory();
+      render();
+    }
+
+    function setScale(scaleKey) {
+      if (!SCALES[scaleKey] || scaleKey === state.scale) return;
+      // On agrandit/réduit tout le plan : les tapis restent bord à bord
+      const ratio = SCALES[scaleKey] / SCALES[state.scale];
+      state.scale = scaleKey;
+      state.items.forEach(i => {
+        i.x = i.x * ratio;
+        i.y = i.y * ratio;
+        keepInside(i);
+      });
+      updateScaleButtons();
+      saveHistory();
+      render();
+    }
+
+    function updateScaleButtons() {
+      const scaleKey = state.scale;
+      ['small', 'medium', 'large'].forEach(k => {
+        const btn = document.getElementById(`scale-${k}`);
+        if (k === scaleKey) {
+          btn.className = 'py-1.5 text-xs font-semibold rounded-lg transition bg-white text-indigo-700 shadow-sm';
+        } else {
+          btn.className = 'py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900';
+        }
+      });
+    }
+
+    /**
+     * ============================================================================
+     * RENDU VISUEL DE LA SCÈNE
+     * ============================================================================
+     */
+    function render() {
+      renderGrid();
+      renderItems();
+      renderCounter();
+      updateContextToolbar();
+    }
+
+    function renderItems() {
+      stageItems.innerHTML = '';
+      const matW = getMatWidth();
+      const matH = matW * 2; // Rapport strict 1 largeur pour 2 longueur
+
+      state.items.forEach(item => {
+        const isSelected = !state.captureMode && item.id === state.selectedId;
+        const el = document.createElement('div');
+        el.dataset.id = item.id;
+        el.className = 'draggable-item absolute';
+
+        // Positionnement en pourcentage pour une responsivité fluide sur tous les écrans
+        el.style.left = `${(item.x / LOGICAL_W) * 100}%`;
+        el.style.top = `${(item.y / LOGICAL_H) * 100}%`;
+        el.style.transform = `translate(-50%, -50%) rotate(${item.rotation}deg)`;
+
+        if (item.type === 'mat') {
+          const c = MAT_COLORS[item.color];
+          el.style.width = `${(matW / LOGICAL_W) * 100}%`;
+          el.style.height = `${(matH / LOGICAL_H) * 100}%`;
+          el.style.zIndex = isSelected ? 20 : 10;
+
+          el.innerHTML = `
+            <svg viewBox="0 0 100 200" class="w-full h-full drop-shadow-sm overflow-visible">
+              ${isSelected ? `<rect x="-5" y="-5" width="110" height="210" rx="14" fill="none" stroke="#4f46e5" stroke-width="5" stroke-dasharray="10 6" />` : ''}
+              <!-- Corps du tapis -->
+              <rect x="2" y="2" width="96" height="196" rx="10" fill="${c.fill}" stroke="${c.border}" stroke-width="4" />
+              <!-- Couture intérieure subtile -->
+              <rect x="9" y="9" width="82" height="182" rx="6" fill="none" stroke="${c.stitch}" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.7" />
+              <!-- Coins renforcés style tapis de gym -->
+              <path d="M 4 22 L 4 12 Q 4 4 12 4 L 22 4 Z" fill="${c.corner}" opacity="0.45" />
+              <path d="M 96 22 L 96 12 Q 96 4 88 4 L 78 4 Z" fill="${c.corner}" opacity="0.45" />
+              <path d="M 4 178 L 4 188 Q 4 196 12 196 L 22 196 Z" fill="${c.corner}" opacity="0.45" />
+              <path d="M 96 178 L 96 188 Q 96 196 88 196 L 78 196 Z" fill="${c.corner}" opacity="0.45" />
+            </svg>
+          `;
+        } else if (item.type === 'arrow') {
+          el.style.width = `${(76 / LOGICAL_W) * 100}%`;
+          el.style.height = `${(36 / LOGICAL_H) * 100}%`;
+          el.style.zIndex = isSelected ? 25 : 15;
+
+          el.innerHTML = `
+            <svg viewBox="0 0 100 46" class="w-full h-full overflow-visible">
+              ${isSelected ? `<rect x="-6" y="-6" width="112" height="58" rx="10" fill="rgba(79,70,229,0.08)" stroke="#4f46e5" stroke-width="3" stroke-dasharray="6 4" />` : ''}
+              <line x1="8" y1="23" x2="78" y2="23" stroke="#1e293b" stroke-width="6" stroke-linecap="round" />
+              <polyline points="62,9 84,23 62,37" fill="none" stroke="#1e293b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          `;
+        } else if (item.type === 'label') {
+          el.style.zIndex = isSelected ? 30 : 18;
+          el.innerHTML = `
+            <div class="px-3 py-1.5 rounded-xl bg-white/95 border-2 ${isSelected ? 'border-indigo-600 ring-2 ring-indigo-200' : 'border-slate-700'} shadow-sm text-slate-900 font-bold text-xs sm:text-sm whitespace-nowrap">
+              ${escapeHtml(item.text)}
+            </div>
+          `;
+        }
+
+        el.addEventListener('pointerdown', (e) => onItemPointerDown(e, item.id));
+        stageItems.appendChild(el);
+      });
+    }
+
+    function renderCounter() {
+      if (!state.showCounter) {
+        diagramFooter.classList.add('hidden');
+        return;
+      }
+      diagramFooter.classList.remove('hidden');
+
+      const counts = { green: 0, red: 0, blue: 0 };
+      state.items.forEach(i => {
+        if (i.type === 'mat' && counts[i.color] !== undefined) {
+          counts[i.color]++;
+        }
+      });
+
+      const total = counts.green + counts.red + counts.blue;
+      if (total === 0) {
+        materialCounter.innerHTML = '<span class="text-slate-400">Matériel : aucun tapis placé</span>';
+        return;
+      }
+
+      const parts = [];
+      ['green', 'red', 'blue'].forEach(color => {
+        if (counts[color] > 0) {
+          const c = MAT_COLORS[color];
+          const label = counts[color] > 1 ? c.plural : c.name;
+          parts.push(`
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full ${c.badgeBg}"></span>
+              <strong class="text-slate-800">${counts[color]}</strong> ${label}
+            </span>
+          `);
+        }
+      });
+
+      materialCounter.innerHTML = `<span class="text-slate-500">Matériel :</span> ${parts.join('<span class="text-slate-300">·</span>')}`;
+    }
+
+    function updateContextToolbar() {
+      const item = getSelectedItem();
+      if (!item || state.captureMode) {
+        contextToolbar.classList.add('hidden');
+        return;
+      }
+      contextToolbar.classList.remove('hidden');
+
+      const btnEdit = document.getElementById('ctx-edit-text');
+      const btnRot90 = document.getElementById('ctx-rot-90');
+      const btnRot45 = document.getElementById('ctx-rot-45');
+
+      if (item.type === 'label') {
+        btnEdit.classList.remove('hidden');
+        btnRot90.classList.add('hidden');
+        btnRot45.classList.add('hidden');
+      } else {
+        btnEdit.classList.add('hidden');
+        btnRot90.classList.remove('hidden');
+        btnRot45.classList.remove('hidden');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * GLISSER-DÉPOSER FLUIDE (SOURIS + TACTILE VIA POINTER EVENTS)
+     * ============================================================================
+     */
+    function getLogicalCoords(clientX, clientY) {
+      const rect = stageWrapper.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+        y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+      };
+    }
+
+    let lastTap = { id: null, t: 0 };
+
+    function onItemPointerDown(e, id) {
+      if (state.captureMode) return;
+      if (e.button > 0) return;
+      e.stopPropagation();
+
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+
+      // Quitter le champ titre pour que les raccourcis (R, D, Suppr) fonctionnent
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+        document.activeElement.blur();
+      }
+
+      // Double-clic (ou double-tape sur tablette) sur une étiquette : modifier le texte
+      const now = Date.now();
+      if (item.type === 'label' && lastTap.id === id && now - lastTap.t < 450) {
+        e.preventDefault();
+        lastTap = { id: null, t: 0 };
+        openTextModal(id);
+        return;
+      }
+      lastTap = { id, t: now };
+
+      // Ne reconstruire le plan que si la sélection change
+      if (state.selectedId !== id) {
+        state.selectedId = id;
+        render();
+      }
+
+      const pt = getLogicalCoords(e.clientX, e.clientY);
+      dragState = {
+        id,
+        offsetX: item.x - pt.x,
+        offsetY: item.y - pt.y,
+        moved: false
+      };
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
+    }
+
+    function onPointerMove(e) {
+      if (!dragState) return;
+      const item = state.items.find(i => i.id === dragState.id);
+      if (!item) return;
+
+      const pt = getLogicalCoords(e.clientX, e.clientY);
+      let newX = pt.x + dragState.offsetX;
+      let newY = pt.y + dragState.offsetY;
+
+      // Aimantation + élément gardé entièrement dans le plan
+      const he = getHalfExtents(item);
+      newX = clampSnap(newX, he.x, LOGICAL_W);
+      newY = clampSnap(newY, he.y, LOGICAL_H);
+
+      if (newX !== item.x || newY !== item.y) {
+        item.x = newX;
+        item.y = newY;
+        dragState.moved = true;
+        // Mise à jour directe du DOM pour une fluidité maximale (60fps)
+        const el = stageItems.querySelector(`[data-id="${item.id}"]`);
+        if (el) {
+          el.style.left = `${(item.x / LOGICAL_W) * 100}%`;
+          el.style.top = `${(item.y / LOGICAL_H) * 100}%`;
+        }
+      }
+    }
+
+    function onPointerUp() {
+      if (dragState && dragState.moved) {
+        saveHistory();
+      }
+      dragState = null;
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    }
+
+    // Désélectionner en cliquant sur le fond du plan
+    stageWrapper.addEventListener('pointerdown', () => {
+      if (state.selectedId !== null) {
+        state.selectedId = null;
+        render();
+      }
+    });
+
+    /**
+     * ============================================================================
+     * MODE CAPTURE D'ÉCRAN
+     * ============================================================================
+     */
+    function setCaptureMode(enabled) {
+      state.captureMode = enabled;
+      if (enabled) {
+        state.selectedId = null;
+        document.getElementById('app-header').classList.add('hidden');
+        document.getElementById('app-sidebar').classList.add('hidden');
+        document.getElementById('btn-exit-capture').classList.remove('hidden');
+        document.getElementById('workspace-container').classList.add('bg-white');
+        document.getElementById('workspace-container').classList.remove('bg-slate-100');
+        document.getElementById('diagram-card').classList.remove('shadow-lg');
+        diagramTitle.readOnly = true;
+      } else {
+        document.getElementById('app-header').classList.remove('hidden');
+        document.getElementById('app-sidebar').classList.remove('hidden');
+        document.getElementById('btn-exit-capture').classList.add('hidden');
+        document.getElementById('workspace-container').classList.remove('bg-white');
+        document.getElementById('workspace-container').classList.add('bg-slate-100');
+        document.getElementById('diagram-card').classList.add('shadow-lg');
+        diagramTitle.readOnly = false;
+      }
+      render();
+    }
+
+    /**
+     * ============================================================================
+     * EXPORT PNG HAUTE QUALITÉ (CANVAS HTML5 NATIF)
+     * ============================================================================
+     */
+    function buildExportCanvas() {
+      const scale = 2; // Haute résolution (2x) pour impression / vidéoprojection
+      const headerH = 74;
+      const footerH = state.showCounter ? 54 : 0;
+      const totalW = LOGICAL_W;
+      const totalH = headerH + LOGICAL_H + footerH;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = totalW * scale;
+      canvas.height = totalH * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+
+      // Fond blanc pur
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, totalW, totalH);
+
+      // Bordure extérieure propre
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, totalW - 2, totalH - 2);
+
+      // Titre en haut
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '800 26px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(diagramTitle.value || 'Installation des tapis — Danse', totalW / 2, headerH / 2);
+
+      // Séparateur titre
+      ctx.strokeStyle = '#f1f5f9';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, headerH);
+      ctx.lineTo(totalW, headerH);
+      ctx.stroke();
+
+      // Zone de scène
+      ctx.save();
+      ctx.translate(0, headerH);
+
+      const matW = getMatWidth();
+      const matH = matW * 2;
+
+      // Dessiner d'abord les tapis, puis les flèches, puis les étiquettes
+      const ordered = [
+        ...state.items.filter(i => i.type === 'mat'),
+        ...state.items.filter(i => i.type === 'arrow'),
+        ...state.items.filter(i => i.type === 'label')
+      ];
+
+      ordered.forEach(item => {
+        ctx.save();
+        ctx.translate(item.x, item.y);
+        ctx.rotate((item.rotation * Math.PI) / 180);
+
+        if (item.type === 'mat') {
+          const c = MAT_COLORS[item.color];
+          const x = -matW / 2;
+          const y = -matH / 2;
+          const r = matW * 0.1;
+
+          // Ombre douce
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+          ctx.shadowBlur = 6;
+          ctx.shadowOffsetY = 2;
+
+          // Corps du tapis
+          roundRectPath(ctx, x, y, matW, matH, r);
+          ctx.fillStyle = c.fill;
+          ctx.fill();
+
+          ctx.shadowColor = 'transparent';
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = c.border;
+          ctx.stroke();
+
+          // Couture intérieure
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          roundRectPath(ctx, x + 6, y + 6, matW - 12, matH - 12, r * 0.6);
+          ctx.strokeStyle = c.stitch;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.restore();
+
+          // Coins renforcés
+          const cs = matW * 0.18;
+          ctx.fillStyle = c.corner;
+          ctx.globalAlpha = 0.4;
+          // Haut gauche
+          ctx.beginPath(); ctx.moveTo(x + 2, y + cs); ctx.lineTo(x + 2, y + 2); ctx.lineTo(x + cs, y + 2); ctx.closePath(); ctx.fill();
+          // Haut droit
+          ctx.beginPath(); ctx.moveTo(x + matW - 2, y + cs); ctx.lineTo(x + matW - 2, y + 2); ctx.lineTo(x + matW - cs, y + 2); ctx.closePath(); ctx.fill();
+          // Bas gauche
+          ctx.beginPath(); ctx.moveTo(x + 2, y + matH - cs); ctx.lineTo(x + 2, y + matH - 2); ctx.lineTo(x + cs, y + matH - 2); ctx.closePath(); ctx.fill();
+          // Bas droit
+          ctx.beginPath(); ctx.moveTo(x + matW - 2, y + matH - cs); ctx.lineTo(x + matW - 2, y + matH - 2); ctx.lineTo(x + matW - cs, y + matH - 2); ctx.closePath(); ctx.fill();
+          ctx.globalAlpha = 1;
+        } else if (item.type === 'arrow') {
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-30, 0);
+          ctx.lineTo(24, 0);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(12, -11);
+          ctx.lineTo(28, 0);
+          ctx.lineTo(12, 11);
+          ctx.stroke();
+        } else if (item.type === 'label') {
+          ctx.font = '700 15px Inter, sans-serif';
+          const textW = ctx.measureText(item.text).width;
+          const padX = 14;
+          const boxW = textW + padX * 2;
+          const boxH = 34;
+
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.1)';
+          ctx.shadowBlur = 4;
+          ctx.shadowOffsetY = 2;
+
+          roundRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 10);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+
+          ctx.shadowColor = 'transparent';
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#334155';
+          ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(item.text, 0, 1);
+        }
+
+        ctx.restore();
+      });
+
+      ctx.restore();
+
+      // Pied de page : compteur de matériel
+      if (state.showCounter) {
+        const fy = headerH + LOGICAL_H;
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(2, fy, totalW - 4, footerH - 2);
+
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, fy);
+        ctx.lineTo(totalW, fy);
+        ctx.stroke();
+
+        const counts = { green: 0, red: 0, blue: 0 };
+        state.items.forEach(i => { if (i.type === 'mat') counts[i.color]++; });
+
+        const summary = [];
+        if (counts.green) summary.push(`${counts.green} ${counts.green > 1 ? 'verts' : 'vert'}`);
+        if (counts.red) summary.push(`${counts.red} ${counts.red > 1 ? 'rouges' : 'rouge'}`);
+        if (counts.blue) summary.push(`${counts.blue} ${counts.blue > 1 ? 'bleus' : 'bleu'}`);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 14px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const text = summary.length ? `Matériel : ${summary.join(' · ')}` : 'Matériel : aucun tapis';
+        ctx.fillText(text, 28, fy + footerH / 2);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 12px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('Proportion tapis : 1 × 2', totalW - 28, fy + footerH / 2);
+      }
+
+      return canvas;
+    }
+
+    function dataUrlToBytes(dataUrl) {
+      const bin = atob(dataUrl.split(',')[1]);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    // PDF A4 paysage contenant le schéma centré (aucune bibliothèque externe)
+    function buildPdf(canvas) {
+      const jpg = dataUrlToBytes(canvas.toDataURL('image/jpeg', 0.95));
+      const W = canvas.width, H = canvas.height;
+      const pw = 842, ph = 595, m = 24;
+      const s = Math.min((pw - 2 * m) / W, (ph - 2 * m) / H);
+      const dw = (W * s).toFixed(2), dh = (H * s).toFixed(2);
+      const px = ((pw - W * s) / 2).toFixed(2), py = ((ph - H * s) / 2).toFixed(2);
+      const enc = new TextEncoder();
+      const chunks = [], offsets = [];
+      let len = 0;
+      const push = (d) => { const b = typeof d === 'string' ? enc.encode(d) : d; chunks.push(b); len += b.length; };
+      const content = `q ${dw} 0 0 ${dh} ${px} ${py} cm /Im0 Do Q`;
+      push('%PDF-1.4\n');
+      const objs = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
+        null,
+        `<< /Length ${content.length} >>\nstream\n${content}\nendstream`
+      ];
+      objs.forEach((o, i) => {
+        offsets.push(len);
+        push(`${i + 1} 0 obj\n`);
+        if (o === null) {
+          push(`<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);
+          push(jpg);
+          push('\nendstream');
+        } else push(o);
+        push('\nendobj\n');
+      });
+      const xref = len;
+      push('xref\n0 6\n0000000000 65535 f \n' + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') +
+        `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+      const out = new Uint8Array(len);
+      let p = 0;
+      chunks.forEach(c => { out.set(c, p); p += c.length; });
+      return out;
+    }
+
+    function exportFile(kind) {
+      const canvas = buildExportCanvas();
+      const isPdf = kind === 'pdf';
+      const base = (diagramTitle.value || 'plan-tapis-eps')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'plan-tapis-eps';
+      const filename = `${base}.${isPdf ? 'pdf' : 'png'}`;
+      let bytes, dataUrl = null;
+      if (isPdf) {
+        bytes = buildPdf(canvas);
+      } else {
+        dataUrl = canvas.toDataURL('image/png');
+        bytes = dataUrlToBytes(dataUrl);
+      }
+      const okMsg = isPdf ? 'Schéma téléchargé en PDF !' : 'Schéma téléchargé en PNG !';
+
+      const save = (api) => {
+        if (!api) {
+          // Hors de Claude (fichier ouvert directement dans un navigateur)
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = isPdf ? URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })) : dataUrl;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          showToast(okMsg);
+          return;
+        }
+        api.save({ filename, data: bytes }).then(
+          (res) => {
+            if (res && res.status === 'saved') showToast(okMsg);
+          },
+          (err) => {
+            const code = err && err.code;
+            if (code === 'declined') showToast('Téléchargement annulé.');
+            else if (code === 'rate_limited') showToast('Un téléchargement est déjà en cours, réessayez dans un instant.');
+            else if (code === 'host_unavailable') showToast('Ouvrez le planificateur dans un navigateur pour enregistrer l\'image.');
+            else showToast('Téléchargement impossible ici : utilisez le Mode Capture.');
+          }
+        );
+      };
+
+      if (downloadsApi) save(downloadsApi);
+      else if (downloadsReady) downloadsReady.then(save);
+      else save(null);
+    }
+
+    // Capacité de téléchargement fournie par Claude (null hors de Claude)
+    let downloadsApi = null;
+    let downloadsReady = null;
+    try {
+      if (window.claude && typeof window.claude.use === 'function') {
+        downloadsReady = Promise.resolve(window.claude.use('downloads'))
+          .then(api => { downloadsApi = api || null; return downloadsApi; })
+          .catch(() => null);
+      }
+    } catch (err) { downloadsReady = null; }
+
+    function roundRectPath(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    /**
+     * ============================================================================
+     * MODALES ET ÉVÉNEMENTS UI
+     * ============================================================================
+     */
+    let editingLabelId = null;
+
+    function openTextModal(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      editingLabelId = id;
+      const input = document.getElementById('modal-text-input');
+      input.value = item.text;
+      document.getElementById('modal-text').classList.remove('hidden');
+      input.focus();
+      input.select();
+    }
+
+    function closeTextModal() {
+      editingLabelId = null;
+      document.getElementById('modal-text').classList.add('hidden');
+    }
+
+    document.getElementById('modal-text-cancel').addEventListener('click', closeTextModal);
+    document.getElementById('modal-text-save').addEventListener('click', () => {
+      const item = state.items.find(i => i.id === editingLabelId);
+      const val = document.getElementById('modal-text-input').value.trim();
+      if (item && val) {
+        item.text = val;
+        saveHistory();
+        render();
+      }
+      closeTextModal();
+    });
+    document.getElementById('modal-text-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('modal-text-save').click();
+      if (e.key === 'Escape') closeTextModal();
+    });
+
+    // Modale Tout effacer
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      if (state.items.length === 0) return;
+      document.getElementById('modal-clear').classList.remove('hidden');
+    });
+    document.getElementById('modal-clear-cancel').addEventListener('click', () => {
+      document.getElementById('modal-clear').classList.add('hidden');
+    });
+    document.getElementById('modal-clear-confirm').addEventListener('click', () => {
+      state.items = [];
+      state.selectedId = null;
+      saveHistory();
+      render();
+      document.getElementById('modal-clear').classList.add('hidden');
+    });
+
+    // Boutons d'en-tête et contextuels
+    btnUndo.addEventListener('click', undo);
+    btnRedo.addEventListener('click', redo);
+    document.getElementById('btn-capture-mode').addEventListener('click', () => setCaptureMode(true));
+    document.getElementById('btn-exit-capture').addEventListener('click', () => setCaptureMode(false));
+    document.getElementById('btn-export-png').addEventListener('click', () => exportFile('png'));
+    document.getElementById('btn-export-pdf').addEventListener('click', () => exportFile('pdf'));
+
+    document.getElementById('ctx-rot-90').addEventListener('click', () => rotateSelected(90));
+    document.getElementById('ctx-rot-45').addEventListener('click', () => rotateSelected(45));
+    document.getElementById('ctx-duplicate').addEventListener('click', duplicateSelected);
+    document.getElementById('ctx-delete').addEventListener('click', deleteSelected);
+    document.getElementById('ctx-edit-text').addEventListener('click', () => {
+      if (state.selectedId) openTextModal(state.selectedId);
+    });
+
+    // Cases à cocher d'options
+    document.getElementById('toggle-grid').addEventListener('change', (e) => {
+      state.showGrid = e.target.checked;
+      renderGrid();
+    });
+    document.getElementById('toggle-snap').addEventListener('change', (e) => {
+      state.snapToGrid = e.target.checked;
+    });
+    document.getElementById('toggle-counter').addEventListener('change', (e) => {
+      state.showCounter = e.target.checked;
+      renderCounter();
+    });
+
+    // Raccourcis clavier globaux
+    window.addEventListener('keydown', (e) => {
+      // Modale « Tout effacer » ouverte : Échap ferme, le reste est ignoré
+      const modalClear = document.getElementById('modal-clear');
+      if (!modalClear.classList.contains('hidden')) {
+        if (e.key === 'Escape') modalClear.classList.add('hidden');
+        return;
+      }
+      if (!document.getElementById('modal-text').classList.contains('hidden')) return;
+
+      // Ne pas intercepter si on tape dans un champ texte
+      if (document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text') {
+        if (e.key === 'Escape') {
+          document.activeElement.blur();
+          if (state.captureMode) setCaptureMode(false);
+        }
+        return;
+      }
+
+      if (e.key === 'Escape' && state.captureMode) {
+        setCaptureMode(false);
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+        return;
+      }
+
+      if (state.captureMode || state.selectedId === null) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        rotateSelected(90);
+      } else if (e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        duplicateSelected();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        deleteSelected();
+      }
+    });
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 2400);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    /**
+     * ============================================================================
+     * INITIALISATION AVEC UN EXEMPLE DE DÉPART
+     * ============================================================================
+     */
+    function initDefaultLayout() {
+      const step = getGridStep(); // 38
+      state.items = [
+        { id: nextId++, type: 'mat', color: 'green', x: step * 5, y: step * 6, rotation: 0 },
+        { id: nextId++, type: 'mat', color: 'green', x: step * 5, y: step * 10, rotation: 0 },
+        { id: nextId++, type: 'mat', color: 'red', x: step * 12, y: step * 8, rotation: 0 },
+        { id: nextId++, type: 'mat', color: 'red', x: step * 14, y: step * 8, rotation: 0 },
+        { id: nextId++, type: 'mat', color: 'blue', x: step * 21, y: step * 6, rotation: 90 },
+        { id: nextId++, type: 'mat', color: 'blue', x: step * 21, y: step * 10, rotation: 90 },
+        { id: nextId++, type: 'arrow', x: step * 8.5, y: step * 8, rotation: 0 },
+        { id: nextId++, type: 'label', text: 'Public / Observateurs', x: step * 13, y: step * 2, rotation: 0 }
+      ];
+      saveHistory();
+      render();
+    }
+
+    initDefaultLayout();
+  </script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 // Service worker : l'application s'ouvre même sans réseau.
-const CACHE = 'tapis-eps-v1';
+const CACHE = 'tapis-eps-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -30,8 +30,8 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(req).then(r => r || fetch(req)));
     return;
   }
-  // Style (Tailwind) et police : réseau d'abord, copie gardée pour le hors-ligne
-  if (url.hostname === 'cdn.tailwindcss.com' || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
-    e.respondWith(caches.open(CACHE).then(c => fetch(req).then(res => { c.put(req, res.clone()); return res; }).catch(() => c.match(req))));
+  // Police et style : copie locale pour le hors-ligne
+  if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname) || url.hostname === 'cdn.tailwindcss.com') {
+    e.respondWith(caches.open(CACHE).then(c => c.match(req).then(r => r || fetch(req).then(res => { c.put(req, res.clone()); return res; }))));
   }
 });
